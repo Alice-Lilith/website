@@ -1,5 +1,5 @@
 import projects from './projects.js'
-import { createScene } from './scene.js'
+import { createScene, palettes } from './scene.js'
 
 const hero = document.querySelector('.hero')
 const stage = hero.querySelector('.scene')
@@ -11,8 +11,16 @@ const reduced = matchMedia('(prefers-reduced-motion: reduce)')
 const introDuration = 5.4
 
 if (projects.length) renderProjects()
-await Promise.all([...stage.querySelectorAll('img')].map(image => image.decode()))
-const scene = createScene(stage)
+const themeButton = document.getElementById('theme')
+// The theme button cycles through the skies and remembers the choice.
+// ?sky=crimson or ?sky=moonlight opens a theme directly.
+const themes = ['today', 'crimson', 'moonlight']
+const themeNames = { today: 'Original', crimson: 'Crimson', moonlight: 'Moonlight' }
+const preview = new URLSearchParams(location.search).get('sky')
+const saved = storage('theme')
+let theme = themes.includes(preview) ? preview : themes.includes(saved) ? saved : 'today'
+showTheme()
+let scene = await loadTheme(theme)
 
 const pointer = { x: 0.5, y: 0.5, strength: 0 }
 const target = { x: 0.5, y: 0.5, lastMove: -10 }
@@ -113,6 +121,19 @@ document.getElementById('replay').addEventListener('click', () => {
   pulse.start = target.lastMove = -10
   setPaused(false)
 })
+themeButton.addEventListener('click', async () => {
+  if (themeButton.disabled) return
+  themeButton.disabled = true
+  theme = nextTheme()
+  storage('theme', theme)
+  showTheme()
+  stage.classList.add('dim')
+  await new Promise(resolve => setTimeout(resolve, reduced.matches ? 0 : 300))
+  scene = await loadTheme(theme)
+  resize()
+  stage.classList.remove('dim')
+  themeButton.disabled = false
+})
 reduced.addEventListener('change', () => setPaused(reduced.matches))
 function resize() {
   scene.resize()
@@ -122,6 +143,31 @@ window.addEventListener('resize', resize)
 resize()
 controls.hidden = false
 setPaused(reduced.matches)
+
+async function loadTheme(name) {
+  const images = [...stage.querySelectorAll('img')]
+  const folder = name === 'today' ? 'assets' : `assets/palettes/${name}`
+  for (const image of images) image.src = `${folder}/${image.id}.webp`
+  await Promise.all(images.map(image => image.decode()))
+  return createScene(stage, palettes[name])
+}
+
+function nextTheme() {
+  return themes[(themes.indexOf(theme) + 1) % themes.length]
+}
+
+function showTheme() {
+  document.documentElement.dataset.theme = theme
+  themeButton.title = `${themeNames[theme]} theme. Switch to ${themeNames[nextTheme()]}`
+  themeButton.setAttribute('aria-label', themeButton.title)
+}
+
+function storage(key, value) {
+  try {
+    if (value === undefined) return localStorage.getItem(key)
+    localStorage.setItem(key, value)
+  } catch {}
+}
 
 function renderProjects() {
   const list = document.getElementById('project-list')

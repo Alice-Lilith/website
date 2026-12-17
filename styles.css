@@ -221,6 +221,47 @@ button {
   width: 1.45rem;
 }
 
+#theme {
+  --swatch: linear-gradient(135deg, #8a5cff 50%, #3de6a4 50%);
+}
+
+[data-theme='crimson'] #theme {
+  --swatch: linear-gradient(135deg, #ff2a4a 50%, #ff6fc8 50%);
+}
+
+[data-theme='moonlight'] #theme {
+  --swatch: linear-gradient(135deg, #f4f6ff 50%, #8f95a8 50%);
+}
+
+.swatch {
+  width: 1.1rem;
+  height: 1.1rem;
+  border-radius: 50%;
+  background: var(--swatch);
+  box-shadow: 0 0 0 1.5px currentColor, 0 0 0 3px #02031966;
+}
+
+h1 path {
+  fill: url(#chrome);
+}
+
+/* The chrome's lower edge reflects the theme's light. */
+#chrome stop:last-child {
+  stop-color: var(--reflect, #b98cff);
+}
+
+[data-theme='crimson'] {
+  --reflect: #ff8db4;
+}
+
+[data-theme='moonlight'] {
+  --reflect: #ffc2de;
+}
+
+.scene.dim {
+  opacity: 0;
+}
+
 .paused #dive,
 .paused .pause,
 .controls:not(.paused) .play {
@@ -338,6 +379,10 @@ a.project-card:focus-visible {
 }
 
 @media (prefers-reduced-motion: no-preference) {
+  .scene {
+    transition: opacity 0.3s;
+  }
+
   .arrow,
   .core,
   .playback svg,

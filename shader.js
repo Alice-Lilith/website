@@ -51,16 +51,17 @@ void main() {
 const fragmentSource = `
 precision mediump float;
 uniform sampler2D rift, veil;
+uniform vec3 haze;
 varying vec2 deepUV, nearUV;
 varying vec3 light;
 void main() {
   vec3 a = texture2D(rift, deepUV).rgb;
   vec3 b = texture2D(veil, nearUV).rgb;
-  gl_FragColor = vec4(mix(a, b, light.x) * light.y + vec3(0.01, 0.017, 0.043) * light.z, 1.0);
+  gl_FragColor = vec4(mix(a, b, light.x) * light.y + haze * light.z, 1.0);
 }
 `
 
-export function createSky(canvas, images) {
+export function createSky(canvas, images, haze) {
   const gl = canvas.getContext('webgl', { alpha: false, antialias: false, depth: false })
   if (!gl || gl.getParameter(gl.MAX_TEXTURE_SIZE) < images[0].naturalWidth) return null
 
@@ -109,6 +110,7 @@ export function createSky(canvas, images) {
   const touch = uniform('touch')
   const wave = uniform('wave')
   const depth = uniform('dive')
+  gl.uniform3fv(uniform('haze'), haze)
   let budget = 1_500_000
   let last = 0
   let slow = 0
