@@ -307,5 +307,5 @@ export function createScene(stage, palette = palettes.today) {
     }
   }
 
-  return { resize, draw }
+  return { resize, draw, dispose: () => sky?.dispose() }
 }

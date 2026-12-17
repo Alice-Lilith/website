@@ -19,8 +19,9 @@ const themeNames = { today: 'Original', crimson: 'Crimson', moonlight: 'Moonligh
 const preview = new URLSearchParams(location.search).get('sky')
 const saved = storage('theme')
 let theme = themes.includes(preview) ? preview : themes.includes(saved) ? saved : 'today'
+let shown, scene
 showTheme()
-let scene = await loadTheme(theme)
+showSky(theme, await loadImages(theme))
 
 const pointer = { x: 0.5, y: 0.5, strength: 0 }
 const target = { x: 0.5, y: 0.5, lastMove: -10 }
@@ -121,18 +122,27 @@ document.getElementById('replay').addEventListener('click', () => {
   pulse.start = target.lastMove = -10
   setPaused(false)
 })
+let switching = false
 themeButton.addEventListener('click', async () => {
-  if (themeButton.disabled) return
-  themeButton.disabled = true
-  theme = nextTheme()
-  storage('theme', theme)
-  showTheme()
+  pickTheme(nextTheme())
+  if (switching) return
+  switching = true
   stage.classList.add('dim')
   await new Promise(resolve => setTimeout(resolve, reduced.matches ? 0 : 300))
-  scene = await loadTheme(theme)
-  resize()
+  // Presses during the fade or a slow load pick a newer sky, so load until the
+  // sky matches the button. If a load fails, the button returns to the sky shown.
+  while (shown !== theme) {
+    const name = theme
+    const images = await loadImages(name).catch(() => null)
+    if (name !== theme) continue
+    if (!images) pickTheme(shown)
+    else {
+      showSky(name, images)
+      resize()
+    }
+  }
   stage.classList.remove('dim')
-  themeButton.disabled = false
+  switching = false
 })
 reduced.addEventListener('change', () => setPaused(reduced.matches))
 function resize() {
@@ -144,16 +154,33 @@ resize()
 controls.hidden = false
 setPaused(reduced.matches)
 
-async function loadTheme(name) {
-  const images = [...stage.querySelectorAll('img')]
+// Decode a theme's images off screen, so a failed or outdated load leaves the sky as it is.
+async function loadImages(name) {
   const folder = name === 'today' ? 'assets' : `assets/palettes/${name}`
-  for (const image of images) image.src = `${folder}/${image.id}.webp`
+  const images = [...stage.querySelectorAll('img')].map(image => {
+    const copy = image.cloneNode()
+    copy.src = `${folder}/${image.id}.webp`
+    return copy
+  })
   await Promise.all(images.map(image => image.decode()))
-  return createScene(stage, palettes[name])
+  return images
+}
+
+function showSky(name, images) {
+  stage.querySelectorAll('img').forEach((image, i) => image.replaceWith(images[i]))
+  scene?.dispose()
+  scene = createScene(stage, palettes[name])
+  shown = name
 }
 
 function nextTheme() {
   return themes[(themes.indexOf(theme) + 1) % themes.length]
+}
+
+function pickTheme(name) {
+  theme = name
+  storage('theme', name)
+  showTheme()
 }
 
 function showTheme() {
