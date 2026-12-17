@@ -6,13 +6,14 @@
   font-display: swap;
 }
 
-/* The squares float on the sky just above the controls, with no panel of their own.
+/* The squares float centred on the sky just above the controls, with no panel of their own.
    Each sky lights them in its own colour. */
 .contributions {
   --hot: #b49bff;
   --glow: #8a5cff;
   position: relative;
-  width: min(100%, clamp(20rem, 44vw, 46rem));
+  align-self: center;
+  width: min(100%, clamp(20rem, 66vw, 64rem));
   margin: auto 0 clamp(0.75rem, 3vh, 2rem);
   font-family: 'Syne Mono', ui-monospace, monospace;
   text-transform: lowercase;
@@ -33,7 +34,7 @@
 .contributions h2 {
   margin: 0 0 0.7rem;
   font: inherit;
-  font-size: clamp(1rem, 1.4vw, 1.25rem);
+  font-size: clamp(1rem, 1.5vw, 1.5rem);
   line-height: 1.1;
   color: var(--ink);
 }
@@ -106,7 +107,7 @@
 
 .contributions p {
   margin: 0.7rem 0 0;
-  font-size: clamp(0.75rem, 0.95vw, 0.875rem);
+  font-size: clamp(0.75rem, 1vw, 1rem);
   line-height: 1.5;
 }
 
