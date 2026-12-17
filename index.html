@@ -9,6 +9,7 @@
   <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
   <link rel="preload" href="assets/rift.webp" as="image">
   <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="contributions.css">
 </head>
 <body>
   <main>
@@ -66,6 +67,16 @@
       </div>
     </section>
 
+    <section class="contributions" id="contributions" aria-labelledby="contributions-heading" hidden>
+      <h2 id="contributions-heading">squares</h2>
+      <div class="calendar">
+        <div class="grid" id="contribution-grid" role="img" tabindex="0"></div>
+        <div class="tip" id="contribution-tip" aria-hidden="true" hidden></div>
+      </div>
+      <p><span id="contribution-total"></span> contributions in the last year, from <a href="https://github.com/Alice-Lilith" target="_blank" rel="noopener">@alice-lilith</a>.</p>
+      <p class="visually-hidden" id="contribution-live" aria-live="polite"></p>
+    </section>
+
     <section class="projects" id="projects" aria-labelledby="projects-heading" hidden>
       <h2 id="projects-heading">Projects</h2>
       <ul class="project-list" id="project-list"></ul>
@@ -74,5 +85,6 @@
   </main>
 
   <script type="module" src="main.js"></script>
+  <script type="module" src="contributions.js"></script>
 </body>
 </html>
