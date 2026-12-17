@@ -1,4 +1,14 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <defs>
+    <linearGradient id="chrome" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset=".38" stop-color="#e2e4ec"/>
+      <stop offset=".5" stop-color="#7a7d89"/>
+      <stop offset=".57" stop-color="#fbfcff"/>
+      <stop offset=".82" stop-color="#c4c6d0"/>
+      <stop offset="1" stop-color="#b98cff"/>
+    </linearGradient>
+  </defs>
   <rect width="32" height="32" rx="7" fill="#070b24"/>
-  <path transform="translate(5.65 25.62) scale(0.03846)" fill="#f6f7ff" d="M447 -500Q487 -500 487 -250Q487 0 451 0Q415 0 413 -11L407 -79V-133Q407 -150 403 -140Q399 -130 391 -93L311 10H187L100 -56L51 -174V-324L101 -443L193 -510H319L393 -424Q400 -389 404 -390Q407 -390 407 -427Q407 -500 447 -500ZM332 -67 407 -170V-333L332 -432H195L131 -334V-167L200 -67Z"/>
+  <path transform="translate(5.65 25.62) scale(0.03846)" fill="url(#chrome)" d="M447 -500Q487 -500 487 -250Q487 0 451 0Q415 0 413 -11L407 -79V-133Q407 -150 403 -140Q399 -130 391 -93L311 10H187L100 -56L51 -174V-324L101 -443L193 -510H319L393 -424Q400 -389 404 -390Q407 -390 407 -427Q407 -500 447 -500ZM332 -67 407 -170V-333L332 -432H195L131 -334V-167L200 -67Z"/>
 </svg>
