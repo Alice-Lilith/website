@@ -1,4 +1,4 @@
-// Draws Alice's GitHub contribution calendar for the last year below the sky.
+// Draws Alice's GitHub contribution calendar for the last year over the bottom of the sky.
 // The API mirrors the calendar on her GitHub profile. If it fails, the section stays hidden.
 const user = 'Alice-Lilith'
 const source = `https://github-contributions-api.jogruber.de/v4/${user}?y=last`
@@ -73,7 +73,11 @@ function render({ total, contributions: days }) {
     if (index >= 0 && (index !== active || tip.hidden)) show(index, false, event.pointerType === 'touch')
   }
 
-  grid.addEventListener('pointerdown', point)
+  grid.addEventListener('pointerdown', event => {
+    // Reading a day shouldn't also send a wave through the sky behind it.
+    event.stopPropagation()
+    point(event)
+  })
   grid.addEventListener('pointermove', point)
   grid.addEventListener('pointerleave', event => {
     if (event.pointerType === 'mouse' && !grid.matches(':focus-visible')) hide()

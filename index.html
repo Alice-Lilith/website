@@ -39,6 +39,16 @@
         </nav>
       </header>
 
+      <section class="contributions" id="contributions" aria-labelledby="contributions-heading" hidden>
+        <h2 id="contributions-heading">squares</h2>
+        <div class="calendar">
+          <div class="grid" id="contribution-grid" role="img" tabindex="0"></div>
+          <div class="tip" id="contribution-tip" aria-hidden="true" hidden></div>
+        </div>
+        <p><span id="contribution-total"></span> contributions in the last year, from <a href="https://github.com/Alice-Lilith" target="_blank" rel="noopener">@alice-lilith</a>.</p>
+        <p class="visually-hidden" id="contribution-live" aria-live="polite"></p>
+      </section>
+
       <div class="controls" hidden>
         <button id="dive" aria-keyshortcuts="Space">
           <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" aria-hidden="true">
@@ -65,16 +75,6 @@
           </button>
         </div>
       </div>
-    </section>
-
-    <section class="contributions" id="contributions" aria-labelledby="contributions-heading" hidden>
-      <h2 id="contributions-heading">squares</h2>
-      <div class="calendar">
-        <div class="grid" id="contribution-grid" role="img" tabindex="0"></div>
-        <div class="tip" id="contribution-tip" aria-hidden="true" hidden></div>
-      </div>
-      <p><span id="contribution-total"></span> contributions in the last year, from <a href="https://github.com/Alice-Lilith" target="_blank" rel="noopener">@alice-lilith</a>.</p>
-      <p class="visually-hidden" id="contribution-live" aria-live="polite"></p>
     </section>
 
     <section class="projects" id="projects" aria-labelledby="projects-heading" hidden>
