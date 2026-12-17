@@ -3,38 +3,72 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Lilith</title>
-  <meta name="description" content="Lilith's personal site.">
-  <meta name="theme-color" content="#05061a">
-  <link rel="preload" href="assets/fonts/russo-one-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <title>Alice Lilith</title>
+  <meta name="description" content="Alice Lilith's personal site.">
+  <meta name="theme-color" content="#030611">
+  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+  <link rel="preload" href="assets/rift.webp" as="image">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-  <canvas id="nebula" aria-hidden="true"></canvas>
-  <canvas id="debris" aria-hidden="true"></canvas>
-
-  <header class="site-header">
-    <h1 class="wordmark"><a href="#top">Lilith</a></h1>
-  </header>
-
   <main>
-    <section class="hero" id="top">
-      <a class="scroll-cue" href="#projects">
-        <span>Projects</span>
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
-      </a>
+    <section class="hero" id="top" aria-labelledby="name">
+      <div class="scene" role="img" aria-label="Rock fragments drift across a rift of violet, blue and green light.">
+        <div class="plates">
+          <img id="rift" src="assets/rift.webp" alt="">
+          <img id="veil" src="assets/veil.webp" alt="">
+        </div>
+        <img id="fragments" src="assets/fragments.webp" alt="" hidden>
+        <canvas id="sky" hidden></canvas>
+        <canvas id="foreground"></canvas>
+      </div>
+
+      <header>
+        <h1 id="name" aria-label="Alice Lilith">
+          <svg aria-hidden="true" viewBox="51 -700 6366 710" fill="currentColor"><path d="M447 -500Q487 -500 487 -250Q487 0 451 0Q415 0 413 -11L407 -79V-133Q407 -150 403 -140Q399 -130 391 -93L311 10H187L100 -56L51 -174V-324L101 -443L193 -510H319L393 -424Q400 -389 404 -390Q407 -390 407 -427Q407 -500 447 -500ZM332 -67 407 -170V-333L332 -432H195L131 -334V-167L200 -67ZM979 -75Q1032 -75 1032 -38Q1032 0 979 0H846L755 -84V-398Q755 -625 685 -625Q614 -625 614 -663Q614 -700 685 -700H795Q835 -700 835 -435V-117L883 -74Q904 -75 928 -75Q952 -75 979 -75ZM1437 -652Q1437 -603 1385 -603Q1333 -603 1333 -652Q1333 -700 1385 -700Q1437 -700 1437 -652ZM1495 -75Q1565 -75 1565 -38Q1565 0 1375 0Q1185 0 1185 -38Q1185 -75 1265 -75Q1345 -75 1345 -250Q1345 -425 1265 -425Q1185 -425 1185 -463Q1185 -500 1305 -500Q1425 -500 1425 -288Q1425 -75 1495 -75ZM2138 -96 2021 10H1869L1763 -53L1701 -171V-327L1763 -446L1869 -510H2020L2137 -404Q2149 -313 2113 -313Q2076 -313 2058 -372L1989 -433H1892L1822 -389L1781 -306V-192L1822 -110L1892 -67H1990L2059 -128Q2077 -188 2113 -188Q2149 -188 2138 -96ZM2658 -161Q2696 -161 2683 -85L2578 10H2421L2312 -56L2251 -174V-324L2310 -443L2417 -510H2595L2704 -365Q2698 -229 2515 -229Q2331 -229 2338 -156L2424 -67H2591Q2619 -161 2658 -161ZM2424 -433 2351 -363Q2336 -301 2476 -301Q2616 -301 2612 -365L2543 -433ZM3609 -75Q3662 -75 3662 -38Q3662 0 3609 0H3476L3385 -84V-398Q3385 -625 3315 -625Q3244 -625 3244 -663Q3244 -700 3315 -700H3425Q3465 -700 3465 -435V-117L3513 -74Q3534 -75 3558 -75Q3582 -75 3609 -75ZM4067 -652Q4067 -603 4015 -603Q3963 -603 3963 -652Q3963 -700 4015 -700Q4067 -700 4067 -652ZM4125 -75Q4195 -75 4195 -38Q4195 0 4005 0Q3815 0 3815 -38Q3815 -75 3895 -75Q3975 -75 3975 -250Q3975 -425 3895 -425Q3815 -425 3815 -463Q3815 -500 3935 -500Q4055 -500 4055 -288Q4055 -75 4125 -75ZM4709 -75Q4762 -75 4762 -38Q4762 0 4709 0H4576L4485 -84V-398Q4485 -625 4415 -625Q4344 -625 4344 -663Q4344 -700 4415 -700H4525Q4565 -700 4565 -435V-117L4613 -74Q4634 -75 4658 -75Q4682 -75 4709 -75ZM5167 -652Q5167 -603 5115 -603Q5063 -603 5063 -652Q5063 -700 5115 -700Q5167 -700 5167 -652ZM5225 -75Q5295 -75 5295 -38Q5295 0 5105 0Q4915 0 4915 -38Q4915 -75 4995 -75Q5075 -75 5075 -250Q5075 -425 4995 -425Q4915 -425 4915 -463Q4915 -500 5035 -500Q5155 -500 5155 -288Q5155 -75 5225 -75ZM5754 -425Q5655 -425 5655 -298V-117L5703 -74Q5724 -75 5748 -75Q5772 -75 5799 -75Q5852 -75 5852 -38Q5852 0 5799 0H5666L5575 -84V-298Q5575 -425 5512 -425Q5448 -425 5448 -463Q5448 -500 5512 -500Q5575 -500 5575 -565Q5575 -630 5615 -630Q5655 -630 5655 -565Q5655 -500 5754 -500Q5852 -500 5852 -463Q5852 -425 5754 -425ZM6292 -510 6366 -477 6417 -397V-166Q6417 0 6377 0Q6337 0 6337 -156V-430H6158L6086 -345Q6073 -294 6073 -147Q6073 0 6033 0Q5993 0 5993 -350Q5993 -700 6033 -700Q6073 -700 6073 -526Q6073 -351 6091 -409L6181 -510Z"/></svg>
+        </h1>
+        <nav>
+          <a id="projects-link" href="#projects" hidden>Projects</a>
+          <a href="https://github.com/alice-lilith" target="_blank" rel="noopener">
+            GitHub
+            <svg class="arrow" viewBox="0 0 16 16" aria-hidden="true">
+              <path d="M2.5 13.5 13 3M3.5 3H13v9.5" fill="none" stroke="currentColor" stroke-width="1.6"/>
+            </svg>
+          </a>
+        </nav>
+      </header>
+
+      <div class="controls" hidden>
+        <button id="dive" aria-keyshortcuts="Space">
+          <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" aria-hidden="true">
+            <circle cx="16" cy="16" r="14.5" opacity=".4"/>
+            <circle class="progress" cx="16" cy="16" r="14.5" pathLength="1" transform="rotate(-90 16 16)"/>
+            <circle class="core" cx="16" cy="16" r="4.5" stroke="none" fill="currentColor"/>
+          </svg>
+          Hold to dive
+        </button>
+        <div class="playback">
+          <button id="replay" aria-label="Replay intro" title="Replay intro">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+              <path d="M4 11a8 8 0 1 1 1.7 6M4 4.5V11h6.5"/>
+            </svg>
+          </button>
+          <button id="motion" aria-label="Pause motion" title="Pause motion">
+            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path class="pause" d="M6.5 4.5h3.4v15H6.5zM14.1 4.5h3.4v15h-3.4z"/>
+              <path class="play" d="M6.5 3.5 20 12 6.5 20.5z"/>
+            </svg>
+          </button>
+        </div>
+      </div>
     </section>
 
-    <section class="projects" id="projects" aria-labelledby="projects-heading">
+    <section class="projects" id="projects" aria-labelledby="projects-heading" hidden>
       <h2 id="projects-heading">Projects</h2>
       <ul class="project-list" id="project-list"></ul>
-      <p class="project-empty" id="project-empty" hidden>Projects are on their way.</p>
+      <a href="#top">Back to top ↑</a>
     </section>
   </main>
-
-  <footer class="footer">
-    <a href="https://github.com/alice-lilith">GitHub</a>
-  </footer>
 
   <script type="module" src="main.js"></script>
 </body>
