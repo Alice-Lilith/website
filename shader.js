@@ -89,21 +89,24 @@ export function createSky(canvas, images, haze) {
       grid.push(x, row / steps, x, (row + 1) / steps)
     }
   }
-  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer())
+  const buffer = gl.createBuffer()
+  gl.bindBuffer(gl.ARRAY_BUFFER, buffer)
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(grid), gl.STATIC_DRAW)
   const position = gl.getAttribLocation(program, 'position')
   gl.enableVertexAttribArray(position)
   gl.vertexAttribPointer(position, 2, gl.FLOAT, false, 0, 0)
 
   const uniform = name => gl.getUniformLocation(program, name)
-  images.forEach((image, i) => {
+  const textures = images.map((image, i) => {
+    const texture = gl.createTexture()
     gl.activeTexture(gl.TEXTURE0 + i)
-    gl.bindTexture(gl.TEXTURE_2D, gl.createTexture())
+    gl.bindTexture(gl.TEXTURE_2D, texture)
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR)
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE)
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image)
     gl.uniform1i(uniform(image.id), i)
+    return texture
   })
   const screen = uniform('screen')
   const camera = uniform('camera')
@@ -116,6 +119,12 @@ export function createSky(canvas, images, haze) {
   let slow = 0
 
   return {
+    // Each theme builds a new sky, so free the old one's full-size textures.
+    dispose() {
+      textures.forEach(texture => gl.deleteTexture(texture))
+      gl.deleteBuffer(buffer)
+      gl.deleteProgram(program)
+    },
     resize(w, h) {
       const scale = Math.min(devicePixelRatio, Math.sqrt(budget / (w * h)))
       canvas.width = Math.round(w * scale)
