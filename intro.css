@@ -1,0 +1,65 @@
+/* The title header sits in the open sky between the corner domain and the squares:
+   the name in chrome, the role in the theme's reflected light, then one short line. */
+.intro {
+  position: relative;
+  max-width: 64rem;
+  margin-top: clamp(1.5rem, 9vh, 7rem);
+  font-family: 'Syne Mono', ui-monospace, monospace;
+  text-transform: lowercase;
+  color: #c6cbe6;
+  text-shadow: 0 1px 3px #020319b3, 0 1px 14px #020319cc;
+}
+
+.intro h1 {
+  margin: 0;
+  font: inherit;
+  font-size: clamp(2.25rem, 5.6vw, 5.25rem);
+  line-height: 1.02;
+  letter-spacing: -0.02em;
+  text-shadow: none;
+  filter: drop-shadow(0 1px 10px #02031999);
+}
+
+/* The chrome restarts on each line when the name wraps. */
+.intro h1 span {
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+
+.intro .role {
+  margin: 0.3em 0 0;
+  font-size: clamp(1.125rem, 2.6vw, 2.4rem);
+  line-height: 1.15;
+  color: var(--reflect, #b98cff);
+}
+
+.intro .line {
+  max-width: 38rem;
+  margin: 1.1rem 0 0;
+  font-size: clamp(0.9375rem, 1.1vw, 1.5rem);
+  line-height: 1.5;
+}
+
+.intro b {
+  font-weight: inherit;
+  color: var(--ink);
+}
+
+/* On a short window the name and role keep the sky company on their own. */
+@media (max-height: 34rem) {
+  .intro {
+    margin-top: 0.5rem;
+  }
+
+  .intro h1 {
+    font-size: clamp(1.5rem, 4vw, 2.5rem);
+  }
+
+  .intro .role {
+    font-size: clamp(1rem, 2vw, 1.25rem);
+  }
+
+  .intro .line {
+    display: none;
+  }
+}
