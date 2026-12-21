@@ -235,10 +235,6 @@ button {
   --reflect: #ffc2de;
 }
 
-.scene.dim {
-  opacity: 0;
-}
-
 .paused .pause,
 .controls:not(.paused) .play {
   display: none;
@@ -351,14 +347,22 @@ a.project-card:focus-visible {
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .scene {
-    transition: opacity 0.3s;
+  /* The swatch breathes while the next theme's sky loads. */
+  #theme.loading .swatch {
+    animation: charge 0.8s ease-in-out infinite alternate;
   }
 
   .arrow,
   .playback svg,
   .playback button {
     transition: transform 0.35s, background-color 0.25s;
+  }
+}
+
+@keyframes charge {
+  to {
+    transform: scale(1.25);
+    box-shadow: 0 0 0 1.5px currentColor, 0 0 0.9rem 0.15rem #ffffff80;
   }
 }
 

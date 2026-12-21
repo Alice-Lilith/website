@@ -17,9 +17,11 @@ const themeNames = { today: 'Original', crimson: 'Crimson', moonlight: 'Moonligh
 const preview = new URLSearchParams(location.search).get('sky')
 const saved = storage('theme')
 let theme = themes.includes(preview) ? preview : themes.includes(saved) ? saved : 'today'
-let shown, scene
 showTheme()
-showSky(theme, await loadImages(theme))
+const first = await loadImages(theme)
+place(first)
+const scene = createScene(stage, palettes[theme], first)
+let shown = theme
 
 const pointer = { x: 0.5, y: 0.5, strength: 0 }
 const target = { x: 0.5, y: 0.5, lastMove: -10 }
@@ -60,6 +62,8 @@ function setPaused(value) {
   paused = value
   cancelAnimationFrame(frameId)
   holding = false
+  // A still sky shows the arriving theme straight away.
+  if (paused) scene.finish()
   controls.classList.toggle('paused', paused)
   motion.title = paused ? 'Play motion' : 'Pause motion'
   motion.setAttribute('aria-label', motion.title)
@@ -117,21 +121,32 @@ themeButton.addEventListener('click', async () => {
   pickTheme(nextTheme())
   if (switching) return
   switching = true
-  stage.classList.add('dim')
-  await new Promise(resolve => setTimeout(resolve, reduced.matches ? 0 : 300))
-  // Presses during the fade or a slow load pick a newer sky, so load until the
+  stage.setAttribute('aria-busy', 'true')
+  // Presses during a load or an arrival pick a newer sky, so keep going until the
   // sky matches the button. If a load fails, the button returns to the sky shown.
+  // The current sky keeps moving while the next one loads.
   while (shown !== theme) {
     const name = theme
+    themeButton.classList.add('loading')
     const images = await loadImages(name).catch(() => null)
+    themeButton.classList.remove('loading')
     if (name !== theme) continue
-    if (!images) pickTheme(shown)
-    else {
-      showSky(name, images)
-      resize()
+    if (!images) {
+      pickTheme(shown)
+      continue
     }
+    const bounds = stage.getBoundingClientRect()
+    const swatch = themeButton.getBoundingClientRect()
+    const from = { x: swatch.left + swatch.width / 2 - bounds.left, y: swatch.top + swatch.height / 2 - bounds.top }
+    const instant = paused || reduced.matches
+    // Crimson's shockwave also sends a wave through the light and dust.
+    if (name === 'crimson' && !instant) Object.assign(pulse, { x: from.x / bounds.width, y: from.y / bounds.height, start: time })
+    await scene.change(palettes[name], images, from, instant)
+    place(images)
+    shown = name
+    draw()
   }
-  stage.classList.remove('dim')
+  stage.removeAttribute('aria-busy')
   switching = false
 })
 reduced.addEventListener('change', () => setPaused(reduced.matches))
@@ -161,11 +176,9 @@ async function loadImages(name) {
   return images
 }
 
-function showSky(name, images) {
+// The page's images back the sky when WebGL is unavailable.
+function place(images) {
   stage.querySelectorAll('img').forEach((image, i) => image.replaceWith(images[i]))
-  scene?.dispose()
-  scene = createScene(stage, palettes[name])
-  shown = name
 }
 
 function nextTheme() {
