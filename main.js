@@ -5,8 +5,6 @@ const hero = document.querySelector('.hero')
 const stage = hero.querySelector('.scene')
 const controls = hero.querySelector('.controls')
 const motion = document.getElementById('motion')
-const diveButton = document.getElementById('dive')
-const progress = diveButton.querySelector('.progress')
 const reduced = matchMedia('(prefers-reduced-motion: reduce)')
 const introDuration = 5.4
 
@@ -29,14 +27,12 @@ const pulse = { x: 0.5, y: 0.5, start: -10 }
 let time = reduced.matches ? introDuration : 0
 let paused, lastFrame, frameId
 let holding = false
-let diveUntil = 0
 let speed = 0
 let dive = 0
 
 function draw() {
   const t = Math.min(1, time / introDuration)
   scene.draw(time, t * t * (3 - 2 * t), dive, pointer, pulse)
-  progress.style.strokeDashoffset = 1 - dive
 }
 
 function frame(now) {
@@ -51,7 +47,7 @@ function frame(now) {
   pointer.strength += ((active ? 1 : 0) - pointer.strength) * (active ? follow : dt)
 
   // Short taps send a wave. A sustained press accelerates the camera through it.
-  const diving = (holding && time - pulse.start > 0.12) || time < diveUntil
+  const diving = holding && time - pulse.start > 0.12
   const ease = 1 - Math.exp(-2.8 * dt)
   speed += ((diving ? 1 : 0) - speed) * ease
   dive += (speed - dive) * ease
@@ -64,7 +60,6 @@ function setPaused(value) {
   paused = value
   cancelAnimationFrame(frameId)
   holding = false
-  diveUntil = 0
   controls.classList.toggle('paused', paused)
   motion.title = paused ? 'Play motion' : 'Pause motion'
   motion.setAttribute('aria-label', motion.title)
@@ -84,7 +79,6 @@ function move(event) {
 
 function press() {
   holding = true
-  diveUntil = 0
   pulse.x = target.x
   pulse.y = target.y
   pulse.start = time
@@ -104,7 +98,7 @@ hero.addEventListener('pointerdown', event => {
 hero.addEventListener('lostpointercapture', release)
 window.addEventListener('blur', release)
 window.addEventListener('keydown', event => {
-  if (paused || event.code !== 'Space' || (event.target !== document.body && event.target !== diveButton)) return
+  if (paused || event.code !== 'Space' || event.target !== document.body) return
   event.preventDefault()
   if (!event.repeat) press()
 })
@@ -112,10 +106,6 @@ window.addEventListener('keyup', event => {
   if (event.code === 'Space') release()
 })
 
-// A single activation of the control also works without holding a button down.
-diveButton.addEventListener('click', event => {
-  if (event.detail === 0 || time - pulse.start < 0.3) diveUntil = time + 2.5
-})
 motion.addEventListener('click', () => setPaused(!paused))
 document.getElementById('replay').addEventListener('click', () => {
   time = dive = speed = pointer.strength = 0
