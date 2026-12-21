@@ -7,6 +7,9 @@ const controls = hero.querySelector('.controls')
 const motion = document.getElementById('motion')
 const reduced = matchMedia('(prefers-reduced-motion: reduce)')
 const introDuration = 5.4
+// Left alone, the scene turns to the next theme this often. A press turns it sooner and faster.
+const restSeconds = 30
+const turnSeconds = { press: 5, drift: 9 }
 
 if (projects.length) renderProjects()
 const themeButton = document.getElementById('theme')
@@ -31,6 +34,11 @@ let paused, lastFrame, frameId
 let holding = false
 let speed = 0
 let dive = 0
+let switching = false
+// Seconds of motion since the scene last settled, and the next sky once it is loading ahead.
+let rest = 0
+let ahead = null
+let pace = 0
 
 function draw() {
   const t = Math.min(1, time / introDuration)
@@ -55,7 +63,22 @@ function frame(now) {
   dive += (speed - dive) * ease
   if (!diving && dive < 0.0001 && speed < 0.0001) dive = speed = 0
   draw()
+  drift(dt)
   frameId = requestAnimationFrame(frame)
+}
+
+// Counts only moving frames, so a paused, hidden or reduced-motion page stays on its theme.
+// So does a sky that can only swap themes at once.
+function drift(dt) {
+  if (switching || reduced.matches || !scene.turns()) return
+  rest += dt
+  const next = nextTheme()
+  // Fetch the next sky a little early, so the turn starts on time.
+  if (rest > restSeconds - 8 && ahead?.name !== next) {
+    ahead = { name: next, images: loadImages(next) }
+    ahead.images.catch(() => {})
+  }
+  if (rest > restSeconds && !holding && dive === 0) turnTo(next, turnSeconds.drift)
 }
 
 function setPaused(value) {
@@ -112,43 +135,49 @@ window.addEventListener('keyup', event => {
 
 motion.addEventListener('click', () => setPaused(!paused))
 document.getElementById('replay').addEventListener('click', () => {
-  time = dive = speed = pointer.strength = 0
+  time = dive = speed = pointer.strength = rest = 0
   pulse.start = target.lastMove = -10
   setPaused(false)
 })
-let switching = false
-themeButton.addEventListener('click', async () => {
-  pickTheme(nextTheme())
-  if (switching) return
+themeButton.addEventListener('click', () => {
+  storage('theme', nextTheme())
+  turnTo(nextTheme(), turnSeconds.press)
+})
+
+// Turn the scene to a theme. The button shows it at once and the sky follows.
+async function turnTo(name, seconds) {
+  pace = paused || reduced.matches ? 0 : seconds
+  // The lettering and squares take the new light at the sky's pace.
+  document.documentElement.style.setProperty('--turn', `${pace}s`)
+  pickTheme(name)
+  // A press during a turn hurries it along, and the newest theme follows.
+  if (switching) return scene.hurry()
   switching = true
   stage.setAttribute('aria-busy', 'true')
-  // Presses during a load or an arrival pick a newer sky, so keep going until the
-  // sky matches the button. If a load fails, the button returns to the sky shown.
+  // Presses during a load or a turn pick a newer sky, so keep going until the sky
+  // matches the button. If a load fails, the button returns to the sky shown.
   // The current sky keeps moving while the next one loads.
   while (shown !== theme) {
     const name = theme
     themeButton.classList.add('loading')
-    const images = await loadImages(name).catch(() => null)
+    const images = await (ahead?.name === name ? ahead.images : loadImages(name)).catch(() => null)
+    ahead = null
     themeButton.classList.remove('loading')
     if (name !== theme) continue
     if (!images) {
+      if (storage('theme') === name) storage('theme', shown)
       pickTheme(shown)
       continue
     }
-    const bounds = stage.getBoundingClientRect()
-    const swatch = themeButton.getBoundingClientRect()
-    const from = { x: swatch.left + swatch.width / 2 - bounds.left, y: swatch.top + swatch.height / 2 - bounds.top }
-    const instant = paused || reduced.matches
-    // Crimson's shockwave also sends a wave through the light and dust.
-    if (name === 'crimson' && !instant) Object.assign(pulse, { x: from.x / bounds.width, y: from.y / bounds.height, start: time })
-    await scene.change(palettes[name], images, from, instant)
+    await scene.change(palettes[name], images, paused || reduced.matches ? 0 : pace)
     place(images)
     shown = name
     draw()
   }
   stage.removeAttribute('aria-busy')
   switching = false
-})
+  rest = 0
+}
 reduced.addEventListener('change', () => setPaused(reduced.matches))
 function resize() {
   scene.resize()
@@ -187,7 +216,6 @@ function nextTheme() {
 
 function pickTheme(name) {
   theme = name
-  storage('theme', name)
   showTheme()
 }
 

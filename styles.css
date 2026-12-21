@@ -226,7 +226,26 @@ button {
   box-shadow: 0 0 0 1.5px currentColor, 0 0 0 3px #02031966;
 }
 
-/* Each theme's light, reflected in the chrome lettering. */
+/* Each theme's light, reflected in the chrome lettering. Registered as colours, so the
+   lettering and the squares can turn with the sky instead of snapping. */
+@property --reflect {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #b98cff;
+}
+
+@property --hot {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #b49bff;
+}
+
+@property --glow {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #8a5cff;
+}
+
 [data-theme='crimson'] {
   --reflect: #ff8db4;
 }
@@ -347,6 +366,10 @@ a.project-card:focus-visible {
 }
 
 @media (prefers-reduced-motion: no-preference) {
+  html {
+    transition: --reflect var(--turn, 0s) ease-in-out;
+  }
+
   /* The swatch breathes while the next theme's sky loads. */
   #theme.loading .swatch {
     animation: charge 0.8s ease-in-out infinite alternate;

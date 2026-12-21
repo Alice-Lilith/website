@@ -1,29 +1,3 @@
-// How far an arriving theme has spread over a point, from 0 (old sky) to 1 (new sky).
-// at and swap.zw are measured in screen diagonals; swap.x is progress and swap.y the theme.
-// Original blooms out of the rift, Crimson breaks in as a shockwave from the switch, and
-// Moonlight falls from the top as a tide. reveal() in scene.js mirrors this for the stars.
-const revealSource = `
-float tide(vec2 q) {
-  return 0.5 * sin(7.0 * q.x + 3.0 * q.y) + 0.3 * sin(-4.0 * q.x + 9.0 * q.y + 1.7) + 0.2 * sin(13.0 * q.x - 11.0 * q.y + 4.1);
-}
-
-float reveal(vec2 at, vec4 swap) {
-  float t = swap.x;
-  vec2 d = at - swap.zw;
-  if (swap.y < 0.5) {
-    float a = atan(d.y, d.x + 0.00001);
-    float edge = t * t * (3.0 - 2.0 * t) * 0.85 * (1.0 + 0.1 * sin(5.0 * a + 4.0 * t) + 0.05 * sin(11.0 * a - 6.0 * t));
-    return 1.0 - smoothstep(edge - 0.16, edge, length(d));
-  }
-  if (swap.y < 1.5) {
-    float r = length(d);
-    return 1.0 - smoothstep(t * t * 1.2 - 0.1, t * t * 1.2, r + 0.012 * sin(60.0 * r - 30.0 * t));
-  }
-  float edge = 1.35 * t - 0.15;
-  return 1.0 - smoothstep(edge - 0.14, edge, 0.85 * at.y + 0.35 * at.x + 0.1 * tide(4.0 * at));
-}
-`
-
 // Move the two sheets of light independently. Computing refraction on a mesh
 // leaves just two texture lookups and a blend for each screen pixel.
 const vertexSource = `
@@ -33,14 +7,15 @@ uniform vec4 camera;
 uniform vec4 touch;
 uniform vec3 wave;
 uniform float dive;
-uniform vec4 bend;
-varying vec2 deepUV, nearUV, at;
+uniform float swell;
+varying vec2 deepUV, nearUV;
 varying vec3 light;
-${revealSource}
+
+// The gas billows further while a theme takes hold.
 vec2 current(vec2 p, float t) {
   vec2 fold = sin(p.yx * 13.0 + vec2(0.31, -0.26) * t + sin(9.0 * p - 0.18 * t));
   vec2 detail = cos(39.0 * p.yx + 2.0 * fold + 0.38 * t);
-  return 0.011 * fold + 0.0023 * detail;
+  return (0.011 * fold + 0.0023 * detail) * (1.0 + 0.9 * swell);
 }
 
 void main() {
@@ -58,14 +33,6 @@ void main() {
   float ripple = exp(-front * front - 1.8 * wave.z);
   p -= 0.039 * ripple * ray / (0.03 + d);
 
-  // The front of an arriving theme bends the light it passes, like a lens.
-  at = position * screen;
-  if (bend.x >= 0.0) {
-    float m = reveal(at, bend);
-    vec2 push = bend.y > 1.5 ? vec2(0.0, 1.0) : normalize(at - bend.zw + 0.0001);
-    p -= 0.035 * 4.0 * m * (1.0 - m) * push;
-  }
-
   float c = cos(camera.w), s = sin(camera.w);
   mat2 lens = mat2(c, s, -s, c) * (0.85 / camera.z);
   float wide = 1.0 - smoothstep(0.55, 1.0, camera.z);
@@ -76,16 +43,19 @@ void main() {
   nearUV = 0.5 + aspect * (near + 1.35 * current(q.yx + 1.0, -0.87 * t));
 
   float blend = 0.32 + 0.15 * sin(11.0 * q.x - 7.0 * q.y - 0.29 * t) + 0.07 * sin(0.45 * t + 19.0 * q.y);
-  light.x = (blend + 0.22 * wide) * (1.0 - 0.72 * dive);
+  light.x = (blend + 0.22 * wide + 0.1 * swell) * (1.0 - 0.72 * dive);
   light.y = 1.0 + 0.054 * sin(0.65 * t - 22.0 * length(q)) + 0.12 * pull + 0.42 * ripple;
   light.y *= 1.0 - 0.14 * wide - dive * (0.11 + dot(p, p) * 1.5);
   light.z = 1.0 + 0.7 * wide + 0.8 * ripple;
 }
 `
 
-// While a theme arrives, both skies are drawn and blended by reveal(), with the theme's
-// light burning along the front: violet and green for Original, hot pink for Crimson and
-// glittering silver for Moonlight.
+// A theme takes hold in the gas itself. Every theme is a recolouring of the same clouds, so
+// each point of gas changes colour in place, at a moment set by how brightly it glows and
+// where it lies. Original seeps in from both wings along the bright filaments. Crimson
+// catches in the core and burns outwards, brightest gas first. Moonlight cools the faint
+// outer wisps first and reaches the core last, shedding glitter as the colour drains.
+// The two sheets turn a moment apart, so the change passes through the depth of the cloud.
 const fragmentSource = `
 #ifdef GL_FRAGMENT_PRECISION_HIGH
 precision highp float;
@@ -93,28 +63,54 @@ precision highp float;
 precision mediump float;
 #endif
 uniform sampler2D rift, veil, nextRift, nextVeil;
-uniform vec3 haze, nextHaze, rim;
-uniform vec4 swap;
-varying vec2 deepUV, nearUV, at;
+uniform vec3 haze, nextHaze;
+uniform vec3 morph;
+varying vec2 deepUV, nearUV;
 varying vec3 light;
-${revealSource}
+
+float peak(vec3 c) {
+  return max(c.r, max(c.g, c.b));
+}
+
+// How far a point of gas has turned, given its glow and its place on the plate.
+// Each order is spread evenly over the gas in view, so the sky turns at a steady pace.
+float turned(float glow, vec2 uv, float progress) {
+  float lit = clamp((glow - 0.08) / 0.75, 0.0, 1.0);
+  float reach = min(1.0, length(uv - 0.5) * 2.4);
+  float grain = 0.5 + 0.25 * sin(23.0 * uv.x + 11.0 * uv.y) + 0.25 * sin(-13.0 * uv.x + 29.0 * uv.y + 1.7);
+  float order = 0.4 * reach + 0.4 * (1.0 - lit) + 0.2 * grain;
+  if (morph.y < 0.5) order = 0.55 * (1.0 - min(1.0, abs(uv.x - 0.5) * 2.8)) + 0.25 * (1.0 - lit) + 0.2 * grain;
+  else if (morph.y > 1.5) order = 0.42 * lit + 0.38 * (1.0 - reach) + 0.2 * grain;
+  return smoothstep(order - 0.17, order + 0.17, mix(-0.17, 1.17, progress));
+}
+
 void main() {
-  vec3 sky = mix(texture2D(rift, deepUV).rgb, texture2D(veil, nearUV).rgb, light.x) * light.y + haze * light.z;
-  if (swap.x >= 0.0) {
-    vec3 next = mix(texture2D(nextRift, deepUV).rgb, texture2D(nextVeil, nearUV).rgb, light.x) * light.y + nextHaze * light.z;
-    float m = reveal(at, swap);
-    float front = 4.0 * m * (1.0 - m);
-    vec3 color = rim;
-    if (swap.y < 0.5) {
-      vec2 d = at - swap.zw;
-      color = mix(rim, vec3(0.3, 1.0, 0.66), 0.5 + 0.5 * sin(3.0 * atan(d.y, d.x + 0.00001) + 5.0 * swap.x));
-    } else if (swap.y > 1.5) {
-      vec2 cell = floor(at * 700.0) + floor(swap.x * 24.0);
-      color *= 0.5 + 3.0 * step(0.93, fract(sin(dot(cell, vec2(12.9898, 78.233))) * 43758.5453));
+  vec3 deep = texture2D(rift, deepUV).rgb;
+  vec3 near = texture2D(veil, nearUV).rgb;
+  vec3 mist = haze;
+  if (morph.x >= 0.0) {
+    vec3 deepNext = texture2D(nextRift, deepUV).rgb;
+    vec3 nearNext = texture2D(nextVeil, nearUV).rgb;
+    float a = turned(max(peak(deep), peak(deepNext)), deepUV, morph.x);
+    float b = turned(max(peak(near), peak(nearNext)), nearUV, max(0.0, morph.x * 1.08 - 0.08));
+    // Gas glows from within at the moment it turns.
+    float stirA = 4.0 * a * (1.0 - a);
+    float stirB = 4.0 * b * (1.0 - b);
+    float heat = morph.y > 1.5 ? 0.25 : morph.y > 0.5 ? 0.55 : 0.45;
+    deep = mix(deep, deepNext, a);
+    near = mix(near, nearNext, b);
+    // Less so where it is already bright, so the core never whites out behind the lettering.
+    deep *= 1.0 + heat * stirA * (1.0 - 0.6 * peak(deep));
+    near *= 1.0 + heat * stirB * (1.0 - 0.6 * peak(near));
+    if (morph.y > 1.5) {
+      // Moonlight sheds glitter where the colour drains: a few grains, each on its own twinkle.
+      float grain = fract(sin(dot(floor(deepUV * 1300.0), vec2(12.9898, 78.233))) * 43758.5453);
+      float flash = pow(max(0.0, sin(400.0 * grain + morph.z * (2.0 + 5.0 * fract(17.0 * grain)))), 10.0);
+      deep += vec3(0.8, 0.84, 1.0) * 1.4 * stirA * step(0.94, grain) * flash;
     }
-    sky = mix(sky, next, m) + (color * 0.5 + pow(front, 6.0) * 0.35) * front;
+    mist = mix(haze, nextHaze, morph.x);
   }
-  gl_FragColor = vec4(sky, 1.0);
+  gl_FragColor = vec4(mix(deep, near, light.x) * light.y + mist * light.z, 1.0);
 }
 `
 
@@ -178,8 +174,8 @@ export function createSky(canvas, images, haze) {
   const touch = uniform('touch')
   const wave = uniform('wave')
   const depth = uniform('dive')
-  const swap = uniform('swap')
-  const bend = uniform('bend')
+  const swell = uniform('swell')
+  const morph = uniform('morph')
   let nextHaze = haze
   gl.uniform3fv(uniform('haze'), haze)
   let budget = 1_500_000
@@ -187,13 +183,12 @@ export function createSky(canvas, images, haze) {
   let slow = 0
 
   return {
-    // Upload the arriving theme beside the current one, with the colour of its front.
-    prepare(images, haze, rim) {
+    // Upload the arriving theme beside the current one.
+    prepare(images, haze) {
       arriving?.forEach(texture => gl.deleteTexture(texture))
       arriving = upload(images, 2)
       nextHaze = haze
       gl.uniform3fv(uniform('nextHaze'), haze)
-      gl.uniform3fv(uniform('rim'), rim)
     },
     // Make the arriving sky the shown one and free the old full-size textures.
     commit() {
@@ -211,7 +206,9 @@ export function createSky(canvas, images, haze) {
       const diagonal = Math.hypot(w, h)
       gl.uniform2f(screen, w / diagonal, h / diagonal)
     },
-    draw(x, y, zoom, angle, pointer, pulse, time, dive, change = [-1, 0, 0, 0]) {
+    // flow is the gas's own clock, which runs ahead of time while a theme takes hold.
+    // change is the arriving theme's progress, spread and swell, or nothing when the sky is settled.
+    draw(x, y, zoom, angle, pointer, pulse, time, flow, dive, change) {
       // On slower GPUs lower only the resolution of the diffuse light.
       if (budget > 480_000) {
         slow = Math.max(0, slow + (time - last > 0.034 ? 1 : -1))
@@ -222,11 +219,11 @@ export function createSky(canvas, images, haze) {
         }
       }
       gl.uniform4f(camera, x, y, zoom, angle)
-      gl.uniform4f(touch, pointer.x, pointer.y, pointer.strength, time)
+      gl.uniform4f(touch, pointer.x, pointer.y, pointer.strength, flow)
       gl.uniform3f(wave, pulse.x, pulse.y, time - pulse.start)
       gl.uniform1f(depth, dive)
-      gl.uniform4fv(swap, change)
-      gl.uniform4fv(bend, change)
+      gl.uniform1f(swell, change ? change.swell : 0)
+      gl.uniform3f(morph, change ? change.progress : -1, change ? change.spread : 0, time)
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, grid.length / 2)
     },
   }

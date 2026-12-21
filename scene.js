@@ -99,32 +99,31 @@ function bead() {
   return sprite
 }
 
-// Each palette pairs recoloured plates with matching stars, haze and dust, and the way the
-// theme arrives: which reveal (see shader.js), how long it takes and the colour of its front.
+// How a theme's colour spreads through the sky as it takes hold; see turned() in shader.js.
+const WINGS = 0
+const CORE = 1
+const FROST = 2
+
+// Each palette pairs recoloured plates with matching stars, haze and dust.
 export const palettes = {
-  today: { stars: ['#cae1ff', '#e37cff', '#63ffbc'], haze: [0.01, 0.017, 0.043], dust: 0, arrival: { kind: 0, seconds: 2.2, rim: [0.46, 0.32, 1] } },
-  crimson: { stars: ['#f0f0f6', '#ff4a5e', '#ff7ad0'], haze: [0.012, 0.002, 0.005], dust: 0.5, silver: '#eceef6', chrome: true, arrival: { kind: 1, seconds: 1.5, rim: [1, 0.14, 0.34] } },
-  moonlight: { stars: ['#f2f4fb', '#ff9fd0', '#dfe5f5'], haze: [0.016, 0.016, 0.024], dust: 1.3, silver: '#f4f6ff', arrival: { kind: 2, seconds: 2.4, rim: [0.78, 0.82, 1] } },
+  today: { stars: ['#cae1ff', '#e37cff', '#63ffbc'], haze: [0.01, 0.017, 0.043], dust: 0, spread: WINGS },
+  crimson: { stars: ['#f0f0f6', '#ff4a5e', '#ff7ad0'], haze: [0.012, 0.002, 0.005], dust: 0.5, silver: '#eceef6', chrome: true, spread: CORE },
+  moonlight: { stars: ['#f2f4fb', '#ff9fd0', '#dfe5f5'], haze: [0.016, 0.016, 0.024], dust: 1.3, silver: '#f4f6ff', spread: FROST },
 }
 
-// The shader's reveal(), for the stars, dust and rocks drawn over the sky.
-function tide(x, y) {
-  return 0.5 * sin(7 * x + 3 * y) + 0.3 * sin(-4 * x + 9 * y + 1.7) + 0.2 * sin(13 * x - 11 * y + 4.1)
+const fraction = value => value - Math.floor(value)
+
+// How far something has turned to the arriving theme, given its place in the order (0 first, 1 last).
+function turned(order, progress) {
+  const k = Math.min(1, Math.max(0, (1.32 * progress - order) / 0.32))
+  return k * k * (3 - 2 * k)
 }
 
-function reveal(x, y, [t, kind, ox, oy]) {
-  const step = (a, b, v) => { const k = Math.min(1, Math.max(0, (v - a) / (b - a))); return k * k * (3 - 2 * k) }
-  if (kind === 0) {
-    const a = Math.atan2(y - oy, x - ox + 0.00001)
-    const edge = t * t * (3 - 2 * t) * 0.85 * (1 + 0.1 * sin(5 * a + 4 * t) + 0.05 * sin(11 * a - 6 * t))
-    return 1 - step(edge - 0.16, edge, Math.hypot(x - ox, y - oy))
-  }
-  if (kind === 1) {
-    const r = Math.hypot(x - ox, y - oy)
-    return 1 - step(t * t * 1.2 - 0.1, t * t * 1.2, r + 0.012 * sin(60 * r - 30 * t))
-  }
-  const edge = 1.35 * t - 0.15
-  return 1 - step(edge - 0.14, edge, 0.85 * y + 0.35 * x + 0.1 * tide(4 * x, 4 * y))
+// Stars follow the gas: from the wings, from the core or from the outer dark, never in step.
+function starOrder(spread, star) {
+  const reach = Math.min(1, Math.hypot(star.x, star.y) / 0.7)
+  const place = spread === WINGS ? 1 - Math.min(1, Math.abs(star.x) / 0.6) : spread === CORE ? reach : 1 - reach
+  return 0.7 * place + 0.3 * fraction(star.phase * 7.3)
 }
 
 // A repeatable field keeps the opening composition and the replay in sync.
@@ -189,6 +188,7 @@ function dress(palette, fragments) {
   }
 }
 
+
 // images are the rift, veil and fragments of the palette's theme.
 export function createScene(stage, palette, images) {
   const plates = stage.querySelector('.plates')
@@ -199,6 +199,9 @@ export function createScene(stage, palette, images) {
   let shown = dress(palette, images[2])
   let arriving = null
   let w, h, diagonal, unit, portrait
+  // The gas's own clock runs ahead of time by this much; it gains while a theme takes hold.
+  let ahead = 0
+  let last = 0
 
   function resize() {
     w = stage.clientWidth
@@ -223,22 +226,25 @@ export function createScene(stage, palette, images) {
     plates.hidden = false
   })
 
-  // Bring in another theme. Resolves once it fills the screen; with instant, right away.
-  // from is the switch's position, where Crimson's shockwave starts.
-  function change(palette, images, from, instant) {
+  // Turn the scene to another theme over this many seconds; 0 turns it at once.
+  // Resolves once the whole scene has turned.
+  function change(palette, images, seconds) {
     finish()
     const look = dress(palette, images[2])
-    const { kind, seconds, rim } = palette.arrival
-    sky?.prepare(images.slice(0, 2), palette.haze, rim)
-    if (instant || !sky) {
+    sky?.prepare(images.slice(0, 2), palette.haze)
+    if (!seconds || !sky) {
       sky?.commit()
       shown = look
       return Promise.resolve()
     }
-    const [x, y] = kind === 1 ? [from.x, from.y] : [w * 0.5, h * 0.48]
     return new Promise(done => {
-      arriving = { look, kind, seconds, x: x / diagonal, y: y / diagonal, start: null, done }
+      arriving = { look, spread: palette.spread, seconds, progress: 0, done }
     })
+  }
+
+  // Turn faster when another theme is already waiting behind this one.
+  function hurry() {
+    if (arriving) arriving.seconds = Math.min(arriving.seconds, 1.4)
   }
 
   // Complete a theme that is still arriving.
@@ -262,65 +268,63 @@ export function createScene(stage, palette, images) {
 
   function draw(time, approach, dive, pointer, pulse) {
     if (arriving && !sky) finish()
-    let swap
+    const elapsed = Math.min(0.1, Math.max(0, time - last))
+    last = time
+    let turn
     if (arriving) {
-      if (arriving.start === null || time < arriving.start) arriving.start = time
-      const t = Math.min(1, (time - arriving.start) / arriving.seconds)
-      swap = [t, arriving.kind, arriving.x, arriving.y]
+      arriving.progress = Math.min(1, arriving.progress + elapsed / arriving.seconds)
+      const rise = sin(PI * arriving.progress)
+      turn = { progress: arriving.progress, spread: arriving.spread, swell: rise * rise }
+      ahead += 1.5 * elapsed * turn.swell
     }
-    // The camera moves with each arrival: it surges into Original, jolts as Crimson's
-    // shockwave lands and drifts back while Moonlight falls.
-    const swell = swap ? sin(PI * swap[0]) : 0
-    const kind = swap?.[1]
-    if (kind === 0) dive += 0.55 * swell * swell
-    const jolt = kind === 1 ? swell * swell * sin(time * 47) : 0
+    const swell = turn ? turn.swell : 0
 
     const lookX = (pointer.x - 0.5) * pointer.strength
     const lookY = (pointer.y - 0.5) * pointer.strength
-    const panX = w * (0.061 * lookX + 0.009 * sin(0.35 * time) + 0.004 * jolt)
-    const panY = h * (0.066 * lookY + 0.01 * cos(0.42 * time) + 0.003 * jolt)
+    const panX = w * (0.061 * lookX + 0.009 * sin(0.35 * time))
+    const panY = h * (0.066 * lookY + 0.01 * cos(0.42 * time))
     const roll = 0.04 * sin(time * 0.22) - 0.1 * lookX - 0.14 * (1 - approach) - 0.16 * dive
     const angle = portrait * 0.33 + roll
-    const zoom = (0.57 + 0.46 * approach + 0.041 * sin(time * 0.32)) * (1 + 1.22 * dive) * (kind === 2 ? 1 - 0.06 * swell : 1)
+    // The camera leans in a little as the scene turns.
+    const zoom = (0.57 + 0.46 * approach + 0.041 * sin(time * 0.32)) * (1 + 1.22 * dive) * (1 + 0.03 * swell)
     if (sky) {
-      sky.draw(panX / diagonal, panY / diagonal, zoom, angle, pointer, pulse, time, dive, swap)
+      sky.draw(panX / diagonal, panY / diagonal, zoom, angle, pointer, pulse, time, time + ahead, dive, turn)
     } else {
       plates.style.setProperty('--wide', 1 - approach)
       plates.style.transform = `translate(-50%, -50%) translate(${-panX}px, ${-panY}px) rotate(${-angle}rad) scale(${zoom})`
     }
 
     ctx.clearRect(0, 0, w, h)
-    const view = { time, approach, dive, pointer, pulse, panX, panY, roll, zoom }
-    if (!swap) layer(shown, view, () => 1)
+    const view = { time, approach, dive, pointer, pulse, panX, panY, roll, zoom, spread: turn?.spread }
+    if (!turn) layer(shown, view, () => 1)
     else {
-      const seen = (x, y) => reveal(x / diagonal, y / diagonal, swap)
-      layer(shown, view, (x, y) => 1 - seen(x, y))
-      layer(arriving.look, view, seen, true)
-      if (swap[0] >= 1) finish()
+      layer(shown, view, order => 1 - turned(order, turn.progress))
+      layer(arriving.look, view, order => turned(order, turn.progress), true)
+      if (turn.progress >= 1) finish()
     }
   }
 
-  // Draw one palette's stars, dust and rocks, each faded by weight at its position.
-  // The arriving palette's stars also flare as the front passes them.
-  function layer(look, { time, approach, dive, pointer, pulse, panX, panY, roll, zoom }, weight, flare) {
+  // Draw one palette's stars, dust and rocks. weight gives how much of each shows, from its
+  // place in the order of the turn. The arriving palette's stars glint as they turn.
+  function layer(look, { time, approach, dive, pointer, pulse, panX, panY, roll, zoom, spread }, weight, glints) {
     const count = Math.min(stars.length, Math.ceil(148 + w * h / 4100))
     for (let i = 0; i < count; i++) {
       const star = stars[i]
+      const seen = weight(starOrder(spread, star))
+      if (seen < 0.004) continue
       const z = star.depth
       const distance = 0.92 + z * (zoom - 0.6) * 0.53
       const x = w * (0.5 + star.x * distance) - z * panX * 1.7 + 7 * sin(star.phase + time * 0.19)
       const y = h * (0.48 + star.y * distance) - z * panY * 1.7 + 7 * cos(star.phase + time * 0.23)
-      const seen = weight(x, y)
-      if (seen < 0.004) continue
       const size = star.size * (4.6 + 4.4 * z) * (0.74 + 0.18 * zoom)
       const sprite = star.size < 1.6 ? look.ice : star.x < 0 ? look.violet : look.jade
       ctx.globalAlpha = (0.46 + 0.33 * sin(star.phase + time * (0.6 + z))) * seen
       ctx.drawImage(sprite, x - size / 2, y - size / 2, size, size)
-      const front = flare ? 4 * seen * (1 - seen) : 0
-      if (front > 0.08) {
-        const s = (14 + 34 * z) * front * (unit / 1600 + 0.4)
+      const turning = glints ? 4 * seen * (1 - seen) : 0
+      if (turning > 0.08) {
+        const s = (7 + 15 * z) * turning * (unit / 1600 + 0.4)
         ctx.globalCompositeOperation = 'lighter'
-        ctx.globalAlpha = front
+        ctx.globalAlpha = 0.7 * turning
         ctx.drawImage(look.glint || sprite, x - s / 2, y - s / 2, s, s)
         ctx.globalCompositeOperation = 'source-over'
       }
@@ -338,6 +342,8 @@ export function createScene(stage, palette, images) {
       const count = Math.min(dust.length, Math.ceil((260 + w * h / 1800) * look.palette.dust))
       for (let i = 0; i < count; i++) {
         const mote_ = dust[i]
+        const seen = weight(0.1 + 0.8 * fraction(mote_.phase * 5.3))
+        if (seen < 0.004) continue
         const z = mote_.depth
         const spread = 0.95 + z * (zoom - 0.6) * 0.7 + dive * z * 1.6
         const u = ((mote_.x + time * mote_.drift) % 1.6) - 0.8
@@ -358,8 +364,6 @@ export function createScene(stage, palette, images) {
           y += ry * push
         }
         if (x < -20 || x > w + 20 || y < -20 || y > h + 20) continue
-        const seen = weight(x, y)
-        if (seen < 0.004) continue
         const twinkle = 0.5 + 0.5 * sin(3 * mote_.phase + time * (1.3 + z))
         const size = mote_.size * (1.7 + 2.8 * z) * (1 + 0.8 * near)
         ctx.globalAlpha = Math.min(1, (0.35 + 0.65 * twinkle) * (0.55 + 0.45 * z) + 0.5 * near) * seen
@@ -378,6 +382,8 @@ export function createScene(stage, palette, images) {
     // Progressively larger, nearer fragments overtake the camera. Fade at the
     // two ends of the path so each one can start again at the seam.
     for (const stone of stones) {
+      const seen = weight(0.1 + 0.8 * fraction(stone.angle * 3.1))
+      if (seen < 0.004) continue
       const z = (stone.depth + time * stone.speed) % 1
       const projection = (0.43 + 0.57 * approach) * (1 + dive * (0.8 + 3 * z))
       const distance = (0.025 + 0.77 * z ** 1.56) * projection
@@ -394,8 +400,6 @@ export function createScene(stage, palette, images) {
         x += dx * push
         y += dy * push
       }
-      const seen = weight(x, y)
-      if (seen < 0.004) continue
       ctx.globalAlpha = Math.min(1, z * 8, (1 - z) * 7) * (0.73 + z * 0.27) * (1 - dive * 0.8) * seen
       rock(look, stone.sprite, x, y, size, stone.angle + time * stone.spin)
     }
@@ -405,11 +409,14 @@ export function createScene(stage, palette, images) {
       const phase = time * 0.21 + piece.sprite
       const x = w * (0.5 + projection * (piece.x + sin(phase) * 0.027)) - panX * 4.8
       const y = h * (0.48 + projection * (piece.y + cos(phase) * 0.036)) - panY * 4.8
-      ctx.globalAlpha = weight(x, y)
+      ctx.globalAlpha = weight(0.2 + 0.6 * fraction(piece.sprite * 0.37))
       rock(look, piece.sprite, x, y, unit * piece.size * projection, phase)
     }
     ctx.globalAlpha = 1
   }
 
-  return { resize, draw, change, finish }
+  // Whether the scene can turn gradually, which takes the live sky.
+  const turns = () => !!sky
+
+  return { resize, draw, change, hurry, finish, turns }
 }

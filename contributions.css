@@ -172,6 +172,11 @@
     animation-play-state: paused;
   }
 
+  /* The squares take a new theme's light at the sky's pace; see --turn in main.js. */
+  .contributions {
+    transition: --hot var(--turn, 0s) ease-in-out, --glow var(--turn, 0s) ease-in-out;
+  }
+
   .day,
   .contributions h2,
   .contributions a {
