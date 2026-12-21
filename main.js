@@ -155,12 +155,17 @@ controls.hidden = false
 setPaused(reduced.matches)
 
 // Decode a theme's images off screen, so a failed or outdated load leaves the sky as it is.
+// Each image starts empty: a copy of a loaded image can keep its old picture until the new file
+// arrives, and Firefox resolves decode() with that old picture.
 async function loadImages(name) {
   const folder = name === 'today' ? 'assets' : `assets/palettes/${name}`
   const images = [...stage.querySelectorAll('img')].map(image => {
-    const copy = image.cloneNode()
-    copy.src = `${folder}/${image.id}.webp`
-    return copy
+    const fresh = new Image()
+    fresh.id = image.id
+    fresh.alt = ''
+    fresh.hidden = image.hidden
+    fresh.src = `${folder}/${image.id}.webp`
+    return fresh
   })
   await Promise.all(images.map(image => image.decode()))
   return images
